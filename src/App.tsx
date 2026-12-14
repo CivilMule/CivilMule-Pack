@@ -28,6 +28,7 @@ import {
   mergePursuitDeadlinesIntoEvents,
 } from './utils/packOps';
 import { validateAndNormalizeDocument } from './utils/documentOps';
+import { apiUrl } from './utils/appPaths';
 import {
   fetchQueuedScoutPursuits,
   signInToScout,
@@ -163,7 +164,7 @@ export function App() {
 
   const refreshWebhookInbox = useCallback(async () => {
     try {
-      const res = await fetch('/api/pursuits');
+      const res = await fetch(apiUrl('/api/pursuits'));
       if (!res.ok) return;
       const data = await res.json();
       if (Array.isArray(data.pursuits)) {

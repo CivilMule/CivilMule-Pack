@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { PursuitRecord, ScoutOpportunity } from '../../types/pack';
 import { mapScoutPackPursuitToOpportunity } from '../../utils/scoutSync';
+import { apiUrl, isSafeHttpUrl } from '../../utils/appPaths';
 
 interface ScoutImportModalProps {
   open: boolean;
@@ -90,8 +91,8 @@ export const ScoutImportModal: React.FC<ScoutImportModalProps> = ({
 
   const webhookEndpointUrl =
     typeof window !== 'undefined'
-      ? `${window.location.origin}/api/pursuits`
-      : '/api/pursuits';
+      ? `${window.location.origin}${apiUrl('/api/pursuits')}`
+      : apiUrl('/api/pursuits');
 
   const handleCopyWebhook = async () => {
     try {
@@ -362,7 +363,7 @@ export const ScoutImportModal: React.FC<ScoutImportModalProps> = ({
                         <h3 className="text-sm font-bold text-[#0F2137]">
                           {opp.projectTitle}
                         </h3>
-                        {opp.sourceUrl && (
+                        {isSafeHttpUrl(opp.sourceUrl) && (
                           <a
                             href={opp.sourceUrl}
                             target="_blank"

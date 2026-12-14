@@ -2,6 +2,7 @@ import express from 'express';
 import { fileURLToPath } from 'url';
 import path from 'path';
 import fs from 'fs';
+import crypto from 'crypto';
 import dotenv from 'dotenv';
 import { GoogleGenAI, Type } from '@google/genai';
 import type { ScoutOpportunity } from './src/types/pack';
@@ -13,10 +14,12 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 const PORT = process.env.PORT || 3000;
+const PACK_WEBHOOK_SECRET = process.env.PACK_WEBHOOK_SECRET?.trim() || '';
 const SCOUT_INBOX_DIR = path.join(__dirname, '.data');
 const SCOUT_INBOX_FILE = path.join(SCOUT_INBOX_DIR, 'scout-pursuits-inbox.json');
 
@@ -59,25 +62,46 @@ function cleanHtmlResponse(raw: string): string {
   return withoutFences;
 }
 
-app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, aiConfigured: Boolean(ai) });
+function verifyWebhookSecret(req: express.Request): boolean {
+  if (!PACK_WEBHOOK_SECRET) return true;
+  const authHeader = req.get('authorization') || '';
+  const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
+    ? authHeader.slice(7).trim()
+    : '';
+  const headerSecret = (req.get('x-pack-secret') || '').trim();
+  const candidate = bearerToken || headerSecret;
+  if (!candidate) return false;
+
+  const expectedHash = crypto.createHash('sha256').update(PACK_WEBHOOK_SECRET).digest();
+  const actualHash = crypto.createHash('sha256').update(candidate).digest();
+  return crypto.timingSafeEqual(expectedHash, actualHash);
+}
+
+const apiRouter = express.Router();
+
+apiRouter.get('/health', (_req, res) => {
+  res.json({ ok: true, aiConfigured: Boolean(ai), webhookProtected: Boolean(PACK_WEBHOOK_SECRET) });
 });
 
-app.use('/api/pursuits', (req, res, next) => {
+apiRouter.use('/pursuits', (req, res, next) => {
   res.header('Access-Control-Allow-Origin', '*');
   res.header('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-  res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Pack-Secret');
   if (req.method === 'OPTIONS') {
     return res.sendStatus(204);
   }
   next();
 });
 
-app.get('/api/pursuits', (_req, res) => {
+apiRouter.get('/pursuits', (_req, res) => {
   res.json({ pursuits: readScoutInbox() });
 });
 
-app.post('/api/pursuits', (req, res) => {
+apiRouter.post('/pursuits', (req, res) => {
+  if (!verifyWebhookSecret(req)) {
+    return res.status(401).json({ ok: false, error: 'Unauthorized webhook request.' });
+  }
+
   const result = extractScoutWebhookPayload(req.body);
   if (!result.ok) {
     return res.status(400).json({ ok: false, error: result.error });
@@ -97,7 +121,11 @@ app.post('/api/pursuits', (req, res) => {
   });
 });
 
-app.delete('/api/pursuits/:id', (req, res) => {
+apiRouter.delete('/pursuits/:id', (req, res) => {
+  if (!verifyWebhookSecret(req)) {
+    return res.status(401).json({ ok: false, error: 'Unauthorized webhook request.' });
+  }
+
   const targetId = String(req.params.id || '');
   const existing = readScoutInbox();
   const next = existing.filter((item) => item.id !== targetId);
@@ -105,7 +133,7 @@ app.delete('/api/pursuits/:id', (req, res) => {
   res.json({ ok: true, remaining: next.length });
 });
 
-app.post('/api/ai-brain-dump', async (req, res) => {
+apiRouter.post('/ai-brain-dump', async (req, res) => {
   try {
     const {
       brainDump,
@@ -207,7 +235,7 @@ OUTPUT FORMAT RULES (CRITICAL):
   }
 });
 
-app.post('/api/client-insights', async (req, res) => {
+apiRouter.post('/client-insights', async (req, res) => {
   try {
     const { clientAgency, interactions = [], pursuits = [] } = req.body || {};
 
@@ -297,6 +325,13 @@ Return strictly grounded insights based ONLY on the facts in the logged meetings
   }
 });
 
+apiRouter.use((_req, res) => {
+  res.status(404).json({ error: 'API endpoint not found.' });
+});
+
+app.use('/api', apiRouter);
+app.use('/pack/api', apiRouter);
+
 if (process.env.NODE_ENV !== 'production') {
   const { createServer: createViteServer } = await import('vite');
   const vite = await createViteServer({
@@ -304,9 +339,22 @@ if (process.env.NODE_ENV !== 'production') {
   });
   app.use(vite.middlewares);
 } else {
-  app.use(express.static(path.join(__dirname, 'dist')));
-  app.get('*', (_req, res) => {
-    res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+  const distDir = path.join(__dirname, 'dist');
+  const indexFile = path.join(distDir, 'index.html');
+
+  app.get('/pack', (req, res, next) => {
+    if (!req.originalUrl.split('?')[0].endsWith('/')) {
+      const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+      return res.redirect(301, `/pack/${qs}`);
+    }
+    return next();
+  });
+
+  app.use('/pack', express.static(distDir));
+  app.use(express.static(distDir));
+
+  app.get(['/pack', '/pack/*', '*'], (_req, res) => {
+    res.sendFile(indexFile);
   });
 }
 

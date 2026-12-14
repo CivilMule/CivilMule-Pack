@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import type { PackWorkspaceTab, PursuitRecord } from '../../types/pack';
+import { assetUrl } from '../../utils/appPaths';
 
 interface PackSidebarProps {
   activeTab: PackWorkspaceTab;
@@ -84,7 +85,7 @@ export const PackSidebar: React.FC<PackSidebarProps> = ({
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-lg bg-white p-0.5 flex items-center justify-center overflow-hidden shrink-0">
             <img
-              src="/assets/aistudio/Gemini_Generated_Image_t3e9nvt3e9nvt3e9_bd09d701.jpeg"
+              src={assetUrl('assets/aistudio/Gemini_Generated_Image_t3e9nvt3e9nvt3e9_bd09d701.jpeg')}
               alt="CivilMule Logo"
               className="w-full h-full object-contain"
             />

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { AiActionMode, AiTone, RfpContext } from '../types/rfp';
 import { sanitizeRichHtml, stripHtmlToPlainText } from '../utils/documentOps';
+import { apiUrl } from '../utils/appPaths';
 
 interface AiBrainDumpDrawerProps {
   open: boolean;
@@ -63,7 +64,7 @@ export const AiBrainDumpDrawer: React.FC<AiBrainDumpDrawerProps> = ({
     setError(null);
 
     try {
-      const response = await fetch('/api/ai-brain-dump', {
+      const response = await fetch(apiUrl('/api/ai-brain-dump'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

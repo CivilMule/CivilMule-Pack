@@ -17,6 +17,7 @@ import type {
   PursuitRecord,
 } from '../../types/pack';
 import { groupInteractionsByAgency } from '../../utils/packOps';
+import { apiUrl } from '../../utils/appPaths';
 
 interface ClientInteractionsViewProps {
   interactions: ClientInteraction[];
@@ -103,7 +104,7 @@ export const ClientInteractionsView: React.FC<ClientInteractionsViewProps> = ({
     setLoadingInsights(true);
     setInsightError(null);
     try {
-      const response = await fetch('/api/client-insights', {
+      const response = await fetch(apiUrl('/api/client-insights'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
