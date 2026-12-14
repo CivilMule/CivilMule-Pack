@@ -1,0 +1,6 @@
+{
+  "name": "CivilMule - AEC RFP Automation & Pursuit Manager",
+  "description": "AI-powered RFP response generator, compliance checker, go/no-go reviewer, and pursuit tracker for civil engineering firms.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
